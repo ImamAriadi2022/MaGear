@@ -2,11 +2,11 @@ MaGear — Architecture
 
 Dokumen arsitektur teknis untuk MaGear, aplikasi open-source manajemen dan publikasi konten media sosial lintas platform.
 
-Status: Draft arsitektur v2.1 (Windows-Only Local Archive)
+Status: Draft arsitektur v2.2 (Synced & Hardened — Windows-Only Local Archive)
 
 Tanggal: 2 Januari 2027
 
-Lisensi: GNU AGPL-3.0 (AGPL-3.0-only)
+Lisensi: GNU AGPL-3.0 (`AGPL-3.0-only`)
 
 Target awal: MVP dengan biaya infrastruktur Rp0 selama pemakaian berada dalam kuota free tier.
 
@@ -102,9 +102,9 @@ Akses filesystem, deep link, checksum (Windows), dan logika lokal
 
 Landing Page & Docs
 
-React/Astro + Vite
+React + Vite (Static Build)
 
-Promosi, tutorial download, link GitHub, & integrasi GitHub Releases
+Promosi, tutorial download, link GitHub, & integrasi GitHub Releases (berbagi stack Tailwind/Lucide dengan `apps/client`)
 
 Web hosting
 
@@ -160,9 +160,11 @@ Gunakan API runtime Workers untuk request, environment binding, dan scheduled ev
 
 Pisahkan domain logic Rust dari adapter runtime.
 
-Hindari dependency native yang tidak kompatibel dengan target Wasm.
+Hindari dependency native yang tidak kompatibel dengan target Wasm (mis. OpenSSL, tokio full runtime, atau filesystem API). Gunakan kriptografi pure-Rust yang Wasm-compatible (mis. `aes-gcm` / Web Crypto API runtime Workers).
 
 Jangan membuat proses worker permanen atau mengandalkan daemon yang terus hidup.
+
+Pastikan `crates/*` tetap *target-agnostic* dan Wasm-safe agar dapat dipakai bersama oleh `workers/api` (`wasm32-unknown-unknown`) dan `apps/client/src-tauri` (Windows native & Android NDK) dalam satu Cargo workspace.
 
 Evaluasi kompatibilitas dependency sebelum memilih framework HTTP.
 
@@ -229,7 +231,7 @@ Menyediakan endpoint API utama, callback OAuth, dan publishing engine.
 
 Menjalankan scheduled task melalui Cron Trigger (publikasi & cloud cleanup).
 
-Menyediakan endpoint publik GET /v1/release-info untuk update checker, changelog, dan anonymous telemetry.
+Menyediakan endpoint publik `GET /v1/release-info` (murni read-only & cacheable di edge) untuk update checker/changelog, serta `POST /v1/telemetry/heartbeat` terpisah untuk anonymous telemetry.
 
 Menyediakan endpoint khusus admin untuk metrik pemantauan.
 
@@ -245,7 +247,7 @@ Cloudflare R2
 
 Menyimpan file media asli sementara selama masa retensi.
 
-Menyediakan akses upload/download melalui URL yang ditandatangani (signed URL).
+Menyediakan akses upload/download langsung ke client melalui S3-compatible presigned URL (SigV4 menggunakan `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, dan `R2_SECRET_ACCESS_KEY`). Binding native Workers `MEDIA_BUCKET` digunakan untuk operasi server-side seperti pembacaan streaming dan penghapusan objek (karena binding native tidak menyediakan helper presigned URL bawaan).
 
 4. Repository Structure
 
@@ -415,13 +417,13 @@ Response berisi versi terbaru, daftar fitur baru (changelog), pengumuman penting
 
 Di Windows, tauri-plugin-updater memanfaatkan informasi ini untuk menawarkan pembaruan otomatis.
 
-Konfigurasi Upstream Info URL (MAGEAR_UPSTREAM_INFO_URL) dipisahkan dari konfigurasi database/storage inti agar pengguna self-hosted tetap bisa menerima info fitur baru meski memakai Supabase/R2 sendiri.
+Konfigurasi Upstream Info URL (`VITE_MAGEAR_UPSTREAM_INFO_URL`) dipisahkan dari konfigurasi database/storage inti agar pengguna self-hosted tetap bisa menerima info fitur baru meski memakai Supabase/R2 sendiri.
 
 6.3 Transparent Anonymous Telemetry (No Spyware)
 
 MaGear tidak mengumpulkan data pribadi, IP permanen, email, konten, atau daftar akun sosial dari pengguna lokal/self-hosted.
 
-Data yang dikirim (jika aktif):
+Data yang dikirim (jika aktif) melalui `POST /v1/telemetry/heartbeat` (terpisah dari `GET /v1/release-info` agar `GET` tidak membawa body dan tetap cacheable di CDN/edge):
 
 instance_id: UUID acak yang dibuat sekali secara lokal per instalasi.
 
@@ -435,9 +437,9 @@ Kontrol Pengguna (Opt-Out):
 
 Didokumentasikan secara terbuka di README.md dan docs/telemetry-and-privacy.md.
 
-Dapat dimatikan kapan saja melalui environment variable MAGEAR_TELEMETRY=false atau toggle di menu Settings.
+Dapat dimatikan kapan saja melalui environment variable `VITE_MAGEAR_TELEMETRY=false` atau toggle di menu Settings.
 
-Jika dimatikan, aplikasi tetap dapat mengambil info pembaruan fitur tanpa mengirim metadata instance_id.
+Jika dimatikan, aplikasi tidak memanggil `/v1/telemetry/heartbeat`, namun tetap dapat mengambil info pembaruan fitur dari `GET /v1/release-info`.
 
 6.4 Admin Dashboard
 
@@ -507,11 +509,18 @@ TikTok: Menggunakan TikTok Content Posting API. Memisahkan Direct Post dan Uploa
 
 YouTube: Menggunakan YouTube Data API dengan dukungan resumable upload dan pemeriksaan kuota serta status channel.
 
+OAuth Redirect di Mobile & Desktop: Callback provider selalu diarahkan dulu ke HTTPS endpoint Worker (`GET /v1/oauth/:platform/callback`). Endpoint ini merender halaman HTML transit ringan yang mencoba auto-redirect ke `magear://callback` sekaligus menyediakan tombol fallback **"Open MaGear"** apabila browser mobile / Chrome Custom Tabs memblokir redirect otomatis ke custom scheme.
+
 Aturan Media Lintas Provider:
 
 Tidak ada encoding/transcoding.
 
-Jangan memuat file besar ke memori Worker; gunakan streaming atau transfer bertahap bila didukung.
+Jangan memuat file besar ke memori Worker (batas memori 128 MB & batas CPU time 10 ms di Workers Free). Untuk Instagram/TikTok yang mendukung *pull from URL*, kirimkan presigned read URL R2 sementara. Untuk YouTube resumable upload, wajib gunakan *zero-copy streaming pass-through* dari `MEDIA_BUCKET` ke endpoint upload YouTube (tanpa buffering ke `Vec<u8>`), atau catat kebutuhan batas ukuran/timeout yang aman di dokumen `provider-capabilities.md`.
+
+Validasi pre-flight per platform sebelum penjadwalan/publikasi (termasuk aturan multi-media pada `post_media`):
+- **Instagram:** 1 foto, 1 video/reel, atau carousel sesuai batas platform.
+- **TikTok:** 1 video atau photo mode sesuai scope/audit aplikasi.
+- **YouTube:** tepat 1 file video (carousel tidak didukung).
 
 Validasi format, ukuran, durasi, dan rasio sebelum publikasi; jika tidak memenuhi syarat, tampilkan pesan yang jelas ke pengguna.
 
@@ -534,6 +543,8 @@ Aplikasi Windows mengunduh file asli ke folder lokal pilihan pengguna, memverifi
 Salinan di R2 hanya dihapus setelah verifikasi lokal Windows berhasil.
 
 Jika pengguna memakai Windows dan Android secara bersamaan, Android tidak akan memicu penghapusan R2 mendahului arsip Windows.
+
+Edge Case — Perangkat Windows Tidak Aktif (*Stale Device*): Jika seluruh perangkat Windows milik pengguna tidak terlihat (`last_seen_at`) selama lebih dari 14 hari sejak media jatuh tempo retensi, aplikasi menampilkan peringatan jelas di Android/Windows serta pengingat batas kuota R2. Penghapusan otomatis tanpa arsip **tidak** dilakukan diam-diam; pengguna dapat memilih beralih ke mode `auto_delete_only` atau mengecualikan/mengarsipkan media secara manual.
 
 Mode 2 — Auto-Delete Tanpa Arsip Lokal (Pengguna khusus Android / fitur arsip dimatikan):
 
@@ -583,13 +594,15 @@ Job Processing
 
 MVP menggunakan Supabase PostgreSQL sebagai job store tanpa Redis.
 
-Cron Trigger memanggil endpoint internal scheduler $\rightarrow$ job di-claim secara atomik menggunakan transaksi/RPC PostgreSQL (FOR UPDATE SKIP LOCKED) dengan lease/lock berbatas waktu.
+Cron Trigger memanggil endpoint internal scheduler → job di-claim secara atomik menggunakan transaksi/RPC PostgreSQL (FOR UPDATE SKIP LOCKED) dengan lease/lock berbatas waktu.
 
 Batasi jumlah job per invocation agar tetap aman di bawah batas CPU Cloudflare Workers Free.
 
 Security Architecture
 
 Supabase Auth untuk identitas pengguna; RLS aktif di semua tabel pengguna.
+
+Proteksi Privilege Escalation pada `profiles.role`: policy `UPDATE` bagi user wajib mencegah perubahan kolom `role` (hanya boleh diubah via `service_role` / proses admin terkontrol).
 
 SUPABASE_SERVICE_ROLE_KEY, provider client secrets, dan TOKEN_ENCRYPTION_KEY hanya disimpan di Cloudflare Worker secrets, tidak pernah di client atau repositori.
 
@@ -751,4 +764,4 @@ Pengguna (resmi maupun local/self-hosted) menerima notifikasi fitur baru dari /v
 
 Admin dapat memantau metrik ringkas melalui Admin Dashboard.
 
-Lisensi GNU AGPL-3.0 dan catatan atribusi terpasang jelas di repositori maupun UI aplikasi.
+Lisensi GNU AGPL-3.0 (`AGPL-3.0-only`) dan catatan atribusi terpasang jelas di repositori maupun UI aplikasi.

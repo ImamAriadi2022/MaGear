@@ -29,9 +29,9 @@
 - **Tujuan:** Menata file yang sudah ada di *root* ke struktur monorepo standar.
 - **Langkah:**
   1. Buat folder `docs/` dan `assets/brand/`.
-  2. Pindahkan `magear_architecture.md` $\rightarrow$ `docs/architecture.md`.
-  3. Pindahkan `magear_design_system_ui_ux.md` $\rightarrow$ `docs/design.md`.
-  4. Pindahkan `logo.jpeg` dan `animasi_magear.gif` $\rightarrow$ `assets/brand/`.
+  2. Pindahkan `magear_architecture.md` → `docs/architecture.md`.
+  3. Pindahkan `magear_design_system_ui_ux.md` → `docs/design.md`.
+  4. Pindahkan `logo.jpeg` dan `animasi_magear.gif` → `assets/brand/`.
   5. Pastikan `LICENSE` dan `README.md` tetap di *root*.
 - **Acceptance Criteria:** Struktur folder rapi, tidak ada file duplikat di *root*.
 
@@ -43,15 +43,16 @@
   - `Cargo.toml` (root workspace: `members = ["crates/*", "workers/api", "apps/client/src-tauri"]`, `workspace.package.license = "AGPL-3.0-only"`).
   - `.gitignore` (Node, pnpm, Rust `target/`, Tauri build artifacts, `.env`, `.wrangler/`).
   - `.env.example` (sesuai Bagian 12 `docs/architecture.md`).
+- **Catatan Multi-Target:** Pastikan `crates/*` bebas dependency OS native/OpenSSL/tokio-full agar aman dikompilasi untuk `wasm32-unknown-unknown` (`workers/api`) maupun native Windows/Android (`apps/client/src-tauri`).
 - **Verifikasi:** `pnpm --version` dan `cargo metadata --no-deps` berjalan tanpa error.
 
 ### [ ] MG-003 — Buat Shared Rust Crates (`crates/`)
 - **Tujuan:** Memisahkan *domain model* dan kontrak tipe data dari runtime Cloudflare Workers dan Tauri.
 - **File yang dibuat:**
-  - `crates/shared-types/` (DTO request/response, enum `Platform`, `ContentStatus`, `TargetStatus`, `CloudCleanupMode`, `TelemetryPayload`, `ReleaseInfo`).
-  - `crates/domain/` (aturan validasi retensi, kalkulasi status agregat post dari status target, *state machine* status publikasi).
+  - `crates/shared-types/` (DTO request/response, enum `Platform`, `ContentStatus`, `TargetStatus`, `PublishingJobStatus`, `MediaStorageStatus`, `LocalArchiveStatus`, `ArchiveJobStatus`, `CloudCleanupMode`, `DevicePlatform`, `UserRole`, `RunMode`, `TelemetryPayload`, `ReleaseInfo`).
+  - `crates/domain/` (aturan validasi retensi, validasi multi-media/carousel per platform, kalkulasi status agregat post dari status target, *state machine* status publikasi).
   - `crates/provider-contracts/` (trait `SocialProvider` untuk Instagram, TikTok, YouTube).
-- **Verifikasi:** `cargo test --workspace` lulus untuk unit test *domain logic* (termasuk kalkulasi `partially_published` dan validasi retensi).
+- **Verifikasi:** `cargo test --workspace` dan `cargo check -p shared-types -p domain -p provider-contracts --target wasm32-unknown-unknown` lulus tanpa error.
 
 ---
 
@@ -80,6 +81,7 @@
   - Aktifkan RLS di semua tabel.
   - Buat trigger `on_auth_user_created` untuk otomatis membuat baris di `profiles`.
   - Policy: `user_id = auth.uid()` untuk tabel milik user.
+  - Policy `profiles`: user boleh membaca/memperbarui profil miliknya sendiri, namun **wajib blokir perubahan kolom `role`** (cegah *privilege escalation* ke `admin` via `WITH CHECK` atau trigger `BEFORE UPDATE`).
   - Policy `oauth_credentials` & `instance_telemetry`: **blokir akses langsung dari client** (hanya boleh diakses via `service_role` di Cloudflare Worker).
   - Policy `release_announcements`: `SELECT` publik untuk `is_active = true`; `INSERT/UPDATE/DELETE` khusus `role = 'admin'`.
 
@@ -107,7 +109,7 @@
 - **Tujuan:** Memverifikasi JWT Supabase Auth di Worker dan menyediakan utilitas enkripsi token OAuth.
 - **File:**
   - `workers/api/src/auth/jwt.rs` (validasi JWT Supabase, ekstraksi `user_id` dan pengecekan `role = 'admin'`).
-  - `workers/api/src/security/crypto.rs` (enkripsi/dekripsi AES-256-GCM menggunakan `TOKEN_ENCRYPTION_KEY` untuk `oauth_credentials`).
+  - `workers/api/src/security/crypto.rs` (enkripsi/dekripsi AES-256-GCM menggunakan `TOKEN_ENCRYPTION_KEY` dengan crate pure-Rust Wasm-compatible / Web Crypto API tanpa OpenSSL).
   - `workers/api/src/security/internal.rs` (verifikasi `SCHEDULER_INTERNAL_SECRET` untuk endpoint internal).
 - **Verifikasi:** Unit test enkripsi/dekripsi lulus; endpoint terproteksi mengembalikan `401` tanpa JWT valid dan `403` untuk non-admin di route `/admin/*`.
 
@@ -121,7 +123,7 @@
   1. Setup React + TS + Vite + Tailwind CSS + `lucide-react` + font `Inter`.
   2. Konfigurasi tema Tailwind sesuai `docs/design.md` (`#141B29`, `#F9572A`, `#FFFFFF`, `#F4F6F9`, `#E2E8F0`, status badge pastel).
   3. Inisialisasi Tauri 2 (`apps/client/src-tauri`) dengan target Windows dan konfigurasi Android.
-  4. Generate ikon aplikasi dari `assets/brand/logo.jpeg` menggunakan `tauri icon`.
+  4. Siapkan varian aset logo transparan dari `assets/brand/logo.jpeg` (icon-only, light-surface lockup, dan dark-surface lockup dengan teks `Ma` berwarna `#F8FAFC` untuk sidebar `#141B29`), lalu generate ikon aplikasi menggunakan `tauri icon`.
 - **Verifikasi:** `pnpm --filter client dev` dan `cargo tauri dev` terbuka di Windows dengan tampilan bersih.
 
 ### [ ] MG-010 — Autentikasi, Deep Linking (`magear://callback`), & Device Registration
@@ -147,7 +149,8 @@
 - **Endpoint di `workers/api/src/media/`:**
   - `POST /v1/media/upload-url` (validasi MIME & batas ukuran, buat record `media_assets` status `pending`, kembalikan *presigned PUT URL* R2).
   - `POST /v1/media/:id/confirm` (validasi kepemilikan, simpan `checksum` SHA-256 & metadata, ubah status ke `uploaded`).
-  - `DELETE /v1/media/:id` (hapus objek R2 jika tidak terikat jadwal aktif).
+  - `DELETE /v1/media/:id` (hapus objek R2 via binding `MEDIA_BUCKET` jika tidak terikat jadwal aktif).
+- **Catatan Teknis R2:** Binding native `MEDIA_BUCKET` di Workers tidak menyediakan helper presigned URL bawaan. Implementasikan penandatanganan **S3 SigV4** (pure-Rust, Wasm-compatible) memakai `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, dan `R2_SECRET_ACCESS_KEY` untuk *presigned PUT/GET URL*, sementara `MEDIA_BUCKET` dipakai untuk baca/hapus server-side.
 
 ### [ ] MG-013 — Client: Media Library & Direct Upload ke R2
 - **Detail:**
@@ -158,7 +161,7 @@
 ### [ ] MG-014 — Content Studio & Content Calendar
 - **Detail:**
   - Endpoint CRUD `posts` dan `post_targets` di `workers/api/src/content/`.
-  - UI **Content Studio**: pilih media asli, input caption/hashtag, pilih akun target, atur jadwal + *timezone* eksplisit, dan panel **Pre-flight Validation** (cek ukuran/format tanpa mengubah file).
+  - UI **Content Studio**: pilih media asli, input caption/hashtag, pilih akun target, atur jadwal + *timezone* eksplisit, dan panel **Pre-flight Validation** (cek ukuran/format/jumlah media per platform tanpa mengubah file: YouTube 1 video saja, Instagram 1 media/carousel, TikTok 1 video/photo mode).
   - UI **Content Calendar** sesuai `docs/design.md`: switcher `Month / Week / Day / List` (default `Month` di Windows, `List` di Android), filter platform, pencarian, dan *badge* status pastel.
 
 ---
@@ -168,7 +171,7 @@
 ### [ ] MG-015 — OAuth Flow & Account Connection Management
 - **Endpoint di `workers/api/src/oauth/` & `accounts/`:**
   - `GET /v1/oauth/:platform/start` (generate OAuth URL + `state` terverifikasi).
-  - `GET /v1/oauth/:platform/callback` (tukar code $\rightarrow$ token, enkripsi dengan `crypto.rs`, simpan ke `oauth_credentials` & `social_accounts`, redirect ke `magear://callback`).
+  - `GET /v1/oauth/:platform/callback` (tukar code → token, enkripsi dengan `crypto.rs`, simpan ke `oauth_credentials` & `social_accounts`, lalu kembalikan halaman HTML transit yang auto-redirect ke `magear://callback` sekaligus menyediakan tombol fallback **"Open MaGear"** untuk browser mobile yang memblokir redirect custom scheme otomatis).
   - `GET /v1/accounts` & `DELETE /v1/accounts/:id`.
 - **Client UI:** Halaman **Accounts** menampilkan status koneksi, indikator token kedaluwarsa, dan tombol *Connect / Reconnect*.
 
@@ -176,7 +179,7 @@
 - **Implementasi di `workers/api/src/providers/`:**
   - `instagram/`: implementasi `SocialProvider` via Instagram Graph API (validasi akun bisnis/kreator, *signed read URL* sementara dari R2, publish container, cek status).
   - `tiktok/`: implementasi TikTok Content Posting API (pisahkan *Direct Post* dan *Upload for Inbox*, cek scope).
-  - `youtube/`: implementasi YouTube Data API (*resumable upload* streaming dari R2 ke YouTube tanpa memuat seluruh video ke memori Worker).
+  - `youtube/`: implementasi YouTube Data API (*resumable upload* dengan *zero-copy streaming pass-through* dari `MEDIA_BUCKET` ke YouTube tanpa buffering seluruh video ke `Vec<u8>` di memori Worker; jaga tetap aman di batas CPU 10 ms / RAM 128 MB Workers Free).
 - **Verifikasi:** Unit/integration test dengan *mock HTTP response* untuk skenario sukses, *rate limit* (`429`), *transient error* (`5xx`), dan *permanent error* (`400`/`401`).
 
 ---
@@ -200,6 +203,7 @@
 - **Detail (`workers/api/src/archive/`):**
   - Cron job mencari `media_assets` yang seluruh target publikasinya `published` dan sudah melewati `retention_until` serta tidak di-*exclude*.
   - **Mode 1 (User punya perangkat Windows `archive_capable = true`):** Buat `media_archive_jobs` untuk perangkat Windows. Sediakan endpoint `GET /v1/archive/jobs`, `POST /v1/archive/jobs/:id/confirm` (verifikasi `checksum` & `file_size`, lalu hapus objek R2 secara idempoten).
+  - **Stale Windows Device Guard:** Jika seluruh perangkat Windows user tidak aktif (`last_seen_at`) > 14 hari sejak jatuh tempo retensi, tandai status peringatan agar UI Android/Windows memberi tahu risiko penuhnya kuota R2 10 GB. Jangan menghapus file tanpa konfirmasi/perubahan mode `auto_delete_only`.
   - **Mode 2 (User khusus Android / `cloud_cleanup_mode = 'auto_delete_only'`):** Langsung hapus objek R2 secara idempoten dan tandai `cloud_deleted_at` tanpa menghapus metadata/riwayat di Supabase.
 
 ### [ ] MG-019 — Client Windows: Rust Local Archive Engine
@@ -216,22 +220,24 @@
 
 ### [ ] MG-020 — Backend: Release Info, Telemetry, & Admin Metrics
 - **Endpoint:**
-  - `GET /v1/release-info` (publik): mengembalikan pengumuman rilis aktif dari `release_announcements`. Jika client mengirim header/payload telemetry anonim (`instance_id`, `app_version`, `os`, `run_mode`), lakukan *upsert* ke `instance_telemetry`.
+  - `GET /v1/release-info` (publik, read-only, cacheable di edge): mengembalikan pengumuman rilis aktif dari `release_announcements`.
+  - `POST /v1/telemetry/heartbeat` (publik, opsional/opt-out): menerima payload JSON anonim (`instance_id`, `app_version`, `os`, `run_mode`) dan melakukan *upsert* ke `instance_telemetry` (dipisah dari `GET /v1/release-info` agar `GET` tidak membawa body dan tetap cacheable).
   - `GET /v1/admin/metrics` (khusus `role = 'admin'`): agregasi total user resmi, rasio Windows vs Android, dan statistik *instance* (`official_binary` vs `local_source`).
   - `POST /v1/admin/releases` (khusus `role = 'admin'`): buat/kelola pengumuman fitur baru.
 
 ### [ ] MG-021 — Client: Update Notifier, Telemetry Opt-Out, & Admin Dashboard
 - **Detail:**
-  - Panggil `VITE_MAGEAR_UPSTREAM_INFO_URL` saat startup (dengan *cache* lokal 24 jam). Tampilkan banner/badge jika ada versi/fitur baru.
+  - Panggil `VITE_MAGEAR_UPSTREAM_INFO_URL` (`GET /v1/release-info`) saat startup (dengan *cache* lokal 24 jam). Tampilkan banner/badge jika ada versi/fitur baru.
+  - Kirim `POST /v1/telemetry/heartbeat` hanya jika `VITE_MAGEAR_TELEMETRY !== "false"` dan toggle Settings aktif.
   - Integrasikan `tauri-plugin-updater` khusus Windows untuk *one-click auto-update*.
-  - Di **Settings**: tambahkan toggle **Anonymous Telemetry** (`On/Off`), tombol **Check for Updates**, dan bagian **About & License** (GNU AGPL-3.0 + link GitHub resmi + peringatan anti-jual ulang).
+  - Di **Settings**: tambahkan toggle **Anonymous Telemetry** (`On/Off`), tombol **Check for Updates**, dan bagian **About & License** (GNU AGPL-3.0 `AGPL-3.0-only` + link GitHub resmi + peringatan anti-jual ulang).
   - Buat halaman **Admin Dashboard** (hanya dirender jika `profile.role === 'admin'`).
 
 ---
 
 ## Phase 9: Landing Page, Docs, & CI/CD Release (`apps/web`)
 
-### [ ] MG-022 — Bangun Landing Page & Tutorial (`apps/web`)
+### [ ] MG-022 — Bangun Landing Page & Tutorial (`apps/web` — React + Vite)
 - **Tujuan:** Situs promosi, dokumentasi tutorial download/instalasi, dan link GitHub.
 - **Detail:**
   - Gunakan palet `@magear_clean_ui` dan aset `assets/brand/logo.jpeg` serta `animasi_magear.gif`.

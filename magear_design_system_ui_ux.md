@@ -2,7 +2,7 @@
 
 > Dokumen panduan desain visual, sistem komponen, dan tata letak antarmuka untuk **MaGear** (Windows, Android, dan Landing Page).
 >
-> **Status:** Draft v1  
+> **Status:** Draft v1.1 (Synced with Architecture v2.2 — Windows-Only Local Archive)  
 > **Tanggal:** 2 Januari 2027  
 > **Referensi Gaya:** Flat, Clean, Functional (`@magear_clean_ui`)
 
@@ -90,8 +90,8 @@ Menggunakan **Inter** sebagai font utama lintas platform (dengan *fallback* `sys
 *   **Area Kerja:** Header atas berisi judul halaman, *search bar*, filter platform, dan *widget* ringkasan **Cloud Storage (R2)** & **Local Archive**.
 
 ### 5.2 Android (Tauri 2)
-*   **Navigasi:** *Bottom Navigation Bar* (maksimal 5 tab utama: *Calendar*, *Studio*, *Library*, *Archive*, *More/Settings*) dengan *Floating Action Button (FAB)* oranye (`#F9572A`) untuk `+ New Post`.
-*   **Header:** Kompak dengan judul halaman, filter platform, dan tombol menu laci (*drawer*) untuk *Accounts* serta *Admin Dashboard*.
+*   **Navigasi:** *Bottom Navigation Bar* (4 tab utama: *Calendar*, *Studio*, *Library*, *More/Settings*) dengan *Floating Action Button (FAB)* oranye (`#F9572A`) untuk `+ New Post`. Menu **Local Archive** disembunyikan di Android.
+*   **Header:** Kompak dengan judul halaman, filter platform, dan tombol menu laci (*drawer*) untuk *Accounts* serta *Admin Dashboard* (khusus role `admin`).
 *   **Kalender Mobile:** Default menggunakan tampilan **List** atau **Week** agar mudah digulir dengan satu tangan, dengan opsi pindah ke *Month*.
 
 ------------------------------------------------------------------------
@@ -109,7 +109,7 @@ Menggunakan **Inter** sebagai font utama lintas platform (dengan *fallback* `sys
 *   **Top Bar:** Switcher tampilan (`Month`, `Week`, `Day`, `List`), navigasi bulan (`< Today >`), pencarian, dan filter platform (`All`, `Instagram`, `TikTok`, `YouTube`).
 *   **Storage Health Widget:** Kartu ringkas di kanan atas yang menampilkan:
     *   *Cloud Storage (R2):* Progress bar oranye (misal `1.4 GB / 10 GB Free Tier`) + keterangan *Auto-Cleanup: 30 Days*.
-    *   *Local Archive:* Total ukuran terverifikasi (misal `42.8 GB Verified • 24 items`) + indikator hijau *All Synced*.
+    *   *Local Archive (Khusus Windows):* Total ukuran terverifikasi (misal `42.8 GB Verified • 24 items`) + indikator hijau *All Synced*. Di **Android**, bagian ini diganti indikator mode *Cloud Auto-Cleanup* (tanpa arsip lokal) serta peringatan jika perangkat Windows tidak aktif lama.
 *   **Grid Kalender:** Setiap kartu jadwal menampilkan ikon platform, jam tayang, judul/potongan caption, *thumbnail* media asli, dan *badge* status (`Published`, `Scheduled`, `Verified Archive`).
 
 ### 6.3 Content Studio (Create / Edit Post)
@@ -118,17 +118,19 @@ Menggunakan **Inter** sebagai font utama lintas platform (dengan *fallback* `sys
     *   *Kanan:* Pilihan akun target (Instagram, TikTok, YouTube), pemilih tanggal & waktu dengan label *timezone* eksplisit, serta panel **Pre-flight Validation** (memeriksa format/ukuran/durasi sesuai aturan platform tanpa mengubah file).
 
 ### 6.4 Media Library & Local Archive
-*   Menampilkan daftar media asli dengan filter: `In Cloud (R2)`, `Archived Locally`, `Pending Cleanup`.
-*   Setiap item menampilkan nama file, ukuran, *checksum* singkat, sisa hari retensi, dan tombol aksi (**Archive Now** / **Exclude from Auto-Archive**).
-*   Menampilkan lokasi folder arsip lokal (Windows path / Android SAF folder) dan tombol verifikasi ulang.
+*   **Media Library (Windows & Android):** Menampilkan daftar media asli dengan filter: `In Cloud (R2)`, `Archived Locally`, `Pending Cleanup`, `Cloud Deleted`.
+*   Setiap item menampilkan nama file, ukuran, *checksum* singkat, sisa hari retensi, serta tombol aksi yang sesuai platform:
+    *   **Windows:** **Archive Now**, **Exclude from Auto-Archive**, dan **Download Original**.
+    *   **Android:** **Download Original** (manual sebelum masa retensi habis) + label transparan bahwa arsip lokal otomatis hanya tersedia di Windows.
+*   **Local Archive (Khusus Windows):** Menampilkan lokasi folder arsip lokal (path Windows), daftar item terverifikasi, peringatan jika ruang disk rendah, dan tombol verifikasi ulang checksum.
 
 ### 6.5 Accounts & Settings
 *   **Accounts:** Daftar akun IG, TikTok, dan YouTube dengan status koneksi, tanggal kedaluwarsa token, dan tombol *Reconnect OAuth*.
 *   **Settings:**
-    *   *Auto-Archive:* Toggle aktif/nonaktif, pilihan retensi (`7/14/30/60/90 hari`), dan pemilihan folder arsip.
-    *   *Updates:* Tombol **Check for Updates** (menampilkan *changelog* dari `/v1/release-info` dan tombol *auto-update* di Windows).
+    *   *Auto-Archive & Cleanup:* Di **Windows**, toggle *Auto-Archive* aktif/nonaktif, pilihan retensi (`7/14/30/60/90 hari`), dan pemilihan folder arsip lokal. Di **Android**, tampilkan pengaturan retensi, indikator `cloud_cleanup_mode`, dan pemberitahuan transparan bahwa *auto-archive* hanya berjalan di Windows (file di R2 otomatis dibersihkan setelah masa retensi berakhir).
+    *   *Updates:* Tombol **Check for Updates** (menampilkan *changelog* dari `GET /v1/release-info` dan tombol *auto-update* di Windows).
     *   *Privacy & Telemetry:* Penjelasan transparan + toggle **Anonymous Telemetry** (`On/Off`).
-    *   *About & License:* Versi aplikasi, link GitHub resmi, dan ringkasan lisensi **GNU AGPL-3.0**.
+    *   *About & License:* Versi aplikasi, link GitHub resmi, dan ringkasan lisensi **GNU AGPL-3.0 (`AGPL-3.0-only`)**.
 
 ### 6.6 Admin Dashboard (Khusus Role `admin`)
 *   **KPI Cards:** Total Pengguna Resmi, Distribusi OS (Windows vs Android), dan Total *Instance* Aktif (*Official Binary* vs *Local Source/Self-Hosted*).
@@ -146,4 +148,7 @@ Menggunakan **Inter** sebagai font utama lintas platform (dengan *fallback* `sys
 
 *   **Icon Library:** Gunakan **Lucide Icons** (`lucide-react`) dengan ketebalan garis seragam (`strokeWidth={1.75}` atau `2`).
 *   **Platform Icons:** Gunakan ikon resmi monokrom atau berwarna standar untuk Instagram, TikTok, dan YouTube.
-*   **Logo MaGear:** Gunakan versi *icon-only* untuk *app icon* (`.ico` Windows, adaptive icon Android, favicon web) dan versi *lockup* (ikon + teks `MaGear`) untuk *sidebar* serta *header* Landing Page.
+*   **Logo MaGear:** `logo.jpeg` saat ini berlatar terang dengan wordmark `Ma` berwarna *Deep Navy* (`#141B29`). Sebelum integrasi UI/build, siapkan varian **PNG/SVG transparan**:
+    *   *Icon-only* (roda gigi + pesawat kertas) untuk *app icon* (`.ico` Windows, adaptive icon Android, favicon web).
+    *   *Light-surface lockup* untuk latar `#FFFFFF`/`#F4F6F9` (layar Login, dokumen).
+    *   *Dark-surface lockup* (teks `Ma` diubah ke `#F8FAFC`) untuk *sidebar* Deep Navy `#141B29` dan bagian gelap Landing Page.
