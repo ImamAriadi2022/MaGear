@@ -1,96 +1,181 @@
-# MaGear — Architecture
+MaGear — Architecture
 
-> Dokumen arsitektur teknis untuk **MaGear**, aplikasi *open-source* manajemen dan publikasi konten media sosial lintas platform.
->
-> **Status:** Draft arsitektur v2 (Open-Source & Multi-Platform)  
-> **Tanggal:** 2 Januari 2027  
-> **Lisensi:** GNU AGPL-3.0 (`AGPL-3.0-only`)  
-> **Target awal:** MVP dengan biaya infrastruktur Rp0 selama pemakaian berada dalam kuota *free tier*.
+Dokumen arsitektur teknis untuk MaGear, aplikasi open-source manajemen dan publikasi konten media sosial lintas platform.
 
----
+Status: Draft arsitektur v2.1 (Windows-Only Local Archive)
 
-## 1. Ringkasan Produk
+Tanggal: 2 Januari 2027
 
-**MaGear** (*Manage + Gear*) adalah aplikasi *open-source* untuk mengelola akun, konten, media, kalender, penjadwalan, dan publikasi ke Instagram, TikTok, serta YouTube melalui API resmi masing-masing platform.
+Lisensi: GNU AGPL-3.0 (AGPL-3.0-only)
 
-Aplikasi ini **bukan editor video**. Ruang lingkupnya adalah *content management* dan *automated publishing*. File foto/video disimpan dalam bentuk asli; sistem tidak melakukan *editing*, *rendering*, *encoding*, *transcoding*, atau kompresi media.
+Target awal: MVP dengan biaya infrastruktur Rp0 selama pemakaian berada dalam kuota free tier.
 
-### Luaran (Deliverables) Proyek
+1. Ringkasan Produk
 
-1. **Aplikasi Windows & Android (Tauri 2):** Aplikasi utama dengan *feature parity* (fitur manajemen konten, login, penjadwalan, dan status publikasi yang seragam).
-2. **Landing Page & Portal Download (`apps/web`):** Situs promosi untuk pengenalan MaGear, tutorial instalasi/penggunaan, tautan repositori GitHub, dan tombol unduh installer terbaru langsung dari GitHub Releases.
-3. **Cloud Backend (`workers/api`):** API serverless Rust di Cloudflare Workers untuk OAuth, penjadwalan *cloud*, *publishing engine*, *update checker*, dan *anonymous telemetry*.
-4. **Admin Dashboard:** Antarmuka khusus *maintainer* (peran `admin`) untuk memantau metrik pengguna resmi, distribusi OS, serta statistik *instance* lokal/*self-hosted* secara anonim.
+MaGear (Manage + Gear) adalah aplikasi open-source untuk mengelola akun, konten, media, kalender, penjadwalan, dan publikasi ke Instagram, TikTok, serta YouTube melalui API resmi masing-masing platform.
 
-### Fitur Utama
+Aplikasi ini bukan editor video. Ruang lingkupnya adalah content management dan automated publishing. File foto/video disimpan dalam bentuk asli; sistem tidak melakukan editing, rendering, encoding, transcoding, atau kompresi media.
 
-- Menghubungkan akun media sosial melalui OAuth.
-- Autentikasi pengguna lintas perangkat (Windows & Android) dengan sinkronisasi data.
-- Mengelola konten, caption, hashtag, media, dan status.
-- Menyusun kalender konten dan jadwal publikasi.
-- Mempublikasikan konten ke beberapa platform secara independen.
-- Memantau status dan riwayat publikasi per platform.
-- Menyimpan media sementara di Cloudflare R2.
-- Mengarsipkan media lama ke perangkat pengguna dan menghapus salinan *cloud* setelah arsip lokal diverifikasi.
-- Notifikasi pembaruan versi & fitur baru (*Update & Changelog Checker*) untuk pengguna resmi maupun *self-hosted*.
-- *Auto-update* bawaan untuk versi Windows (`tauri-plugin-updater`).
+Luaran (Deliverables) Proyek
 
-### Prinsip Desain
+Aplikasi Windows & Android (Tauri 2): Aplikasi utama dengan feature parity untuk manajemen konten, login, penjadwalan, dan pemantauan status publikasi. Khusus fitur Local Auto-Archive hanya tersedia di Windows.
 
-1. **Management, not editing:** media dipertahankan dalam bentuk asli.
-2. **Cloud scheduling:** publikasi terjadwal tidak bergantung pada aplikasi pengguna yang terus terbuka.
-3. **Local-first archive:** media lama dipindahkan ke perangkat pengguna sebelum salinan *cloud* dihapus.
-4. **Provider-specific publishing:** setiap platform memiliki adapter dan aturan publikasi sendiri.
-5. **Idempotent operations:** *retry* tidak boleh menyebabkan publikasi atau penghapusan ganda.
-6. **Free-tier aware:** desain awal meminimalkan layanan berbayar dan pekerjaan komputasi yang tidak diperlukan.
-7. **Security by default:** token OAuth dan *secret* hanya berada di lingkungan backend.
-8. **Transparent Open-Source:** tidak ada pelacakan tersembunyi (*no spyware*); telemetry bersifat anonim, terbuka di kode sumber, dan dapat dimatikan (*opt-out*).
+Landing Page & Portal Download (apps/web): Situs promosi untuk pengenalan MaGear, tutorial instalasi/penggunaan, tautan repositori GitHub, dan tombol unduh installer terbaru langsung dari GitHub Releases.
 
----
+Cloud Backend (workers/api): API serverless Rust di Cloudflare Workers untuk OAuth, penjadwalan cloud, publishing engine, update checker, dan anonymous telemetry.
 
-## 2. Keputusan Teknologi
+Admin Dashboard: Antarmuka khusus maintainer (peran admin) untuk memantau metrik pengguna resmi, distribusi OS, serta statistik instance lokal/self-hosted secara anonim.
 
-| Area | Teknologi | Tanggung Jawab |
-| :--- | :--- | :--- |
-| Windows application | Tauri 2 + `tauri-plugin-updater` | Shell aplikasi desktop Windows & *auto-update* |
-| Android application | Tauri 2 | Shell aplikasi Android |
-| Shared App UI | React + TypeScript + Vite | Antarmuka lintas platform (Windows & Android) |
-| Native application core | Rust | Akses filesystem, *deep link*, *checksum*, dan logika lokal |
-| Landing Page & Docs | React/Astro + Vite | Promosi, tutorial download, link GitHub, & integrasi GitHub Releases |
-| Web hosting | Cloudflare Pages / Vercel Hobby | Hosting statis untuk Landing Page & Docs |
-| Cloud API | Rust + Cloudflare Workers (`workers-rs`) | API serverless, OAuth, *publishing*, *update checker*, & telemetry |
-| Scheduler | Cloudflare Workers Cron Triggers | Memicu pemeriksaan *job* terjadwal & retensi arsip |
-| Database | Supabase PostgreSQL | Data utama aplikasi, *job*, metrik admin, & pengumuman rilis |
-| Authentication | Supabase Auth | Autentikasi pengguna lintas Windows & Android |
-| Object storage | Cloudflare R2 | Penyimpanan media sementara |
-| CI/CD & Distribution | GitHub Actions & GitHub Releases | Pemeriksaan kode, build `.exe`/`.msi`/`.apk`, dan distribusi rilis |
+Fitur Utama
 
-### Catatan Keputusan Backend Rust
+Menghubungkan akun media sosial melalui OAuth.
 
-Rust tetap digunakan untuk *cloud backend*. Cloudflare Workers menjalankan kode melalui runtime Workers/WebAssembly, bukan sebagai server Linux biasa.
+Autentikasi pengguna lintas perangkat (Windows & Android) dengan sinkronisasi data.
 
-Implementasi Rust menggunakan pendekatan yang kompatibel dengan Workers dan `workers-rs`. Jangan mengasumsikan aplikasi Axum biasa dapat dijalankan tanpa adaptasi. Library yang membutuhkan API OS, *thread*, proses native, atau fitur sistem operasi tertentu mungkin tidak kompatibel.
+Mengelola konten, caption, hashtag, media, dan status.
+
+Menyusun kalender konten dan jadwal publikasi.
+
+Mempublikasikan konten ke beberapa platform secara independen.
+
+Memantau status dan riwayat publikasi per platform.
+
+Menyimpan media sementara di Cloudflare R2.
+
+Windows: Mengarsipkan media lama ke perangkat lokal secara otomatis dan menghapus salinan cloud setelah checksum diverifikasi.
+
+Android: Pembersihan otomatis salinan cloud (R2) setelah masa retensi berakhir tanpa mengunduh arsip ke HP (menghemat baterai & memori HP).
+
+Notifikasi pembaruan versi & fitur baru (Update & Changelog Checker) untuk pengguna resmi maupun self-hosted.
+
+Auto-update bawaan untuk versi Windows (tauri-plugin-updater).
+
+Prinsip Desain
+
+Management, not editing: media dipertahankan dalam bentuk asli.
+
+Cloud scheduling: publikasi terjadwal tidak bergantung pada aplikasi pengguna yang terus terbuka.
+
+Desktop-only local archive: pengarsipan lokal otomatis hanya berjalan di Windows agar tidak membebani baterai, background execution, dan storage HP Android.
+
+Provider-specific publishing: setiap platform memiliki adapter dan aturan publikasi sendiri.
+
+Idempotent operations: retry tidak boleh menyebabkan publikasi atau penghapusan ganda.
+
+Free-tier aware: desain awal meminimalkan layanan berbayar dan pekerjaan komputasi yang tidak diperlukan.
+
+Security by default: token OAuth dan secret hanya berada di lingkungan backend.
+
+Transparent Open-Source: tidak ada pelacakan tersembunyi (no spyware); telemetry bersifat anonim, terbuka di kode sumber, dan dapat dimatikan (opt-out).
+
+2. Keputusan Teknologi
+
+Area
+
+Teknologi
+
+Tanggung Jawab
+
+Windows application
+
+Tauri 2 + tauri-plugin-updater
+
+Shell aplikasi desktop Windows, local archive, & auto-update
+
+Android application
+
+Tauri 2
+
+Shell aplikasi Android (tanpa local auto-archive)
+
+Shared App UI
+
+React + TypeScript + Vite
+
+Antarmuka lintas platform (Windows & Android)
+
+Native application core
+
+Rust
+
+Akses filesystem, deep link, checksum (Windows), dan logika lokal
+
+Landing Page & Docs
+
+React/Astro + Vite
+
+Promosi, tutorial download, link GitHub, & integrasi GitHub Releases
+
+Web hosting
+
+Cloudflare Pages / Vercel Hobby
+
+Hosting statis untuk Landing Page & Docs
+
+Cloud API
+
+Rust + Cloudflare Workers (workers-rs)
+
+API serverless, OAuth, publishing, update checker, & telemetry
+
+Scheduler
+
+Cloudflare Workers Cron Triggers
+
+Memicu pemeriksaan job terjadwal & cloud cleanup
+
+Database
+
+Supabase PostgreSQL
+
+Data utama aplikasi, job, metrik admin, & pengumuman rilis
+
+Authentication
+
+Supabase Auth
+
+Autentikasi pengguna lintas Windows & Android
+
+Object storage
+
+Cloudflare R2
+
+Penyimpanan media sementara
+
+CI/CD & Distribution
+
+GitHub Actions & GitHub Releases
+
+Pemeriksaan kode, build .exe/.msi/.apk, dan distribusi rilis
+
+Catatan Keputusan Backend Rust
+
+Rust tetap digunakan untuk cloud backend. Cloudflare Workers menjalankan kode melalui runtime Workers/WebAssembly, bukan sebagai server Linux biasa.
+
+Implementasi Rust menggunakan pendekatan yang kompatibel dengan Workers dan workers-rs. Jangan mengasumsikan aplikasi Axum biasa dapat dijalankan tanpa adaptasi. Library yang membutuhkan API OS, thread, proses native, atau fitur sistem operasi tertentu mungkin tidak kompatibel.
 
 Untuk itu:
-- Gunakan API runtime Workers untuk *request*, *environment binding*, dan *scheduled event*.
-- Pisahkan *domain logic* Rust dari adapter runtime.
-- Hindari *dependency* native yang tidak kompatibel dengan target Wasm.
-- Jangan membuat proses *worker* permanen atau mengandalkan *daemon* yang terus hidup.
-- Evaluasi kompatibilitas *dependency* sebelum memilih framework HTTP.
 
-Jika kebutuhan runtime atau batas *free tier* tidak lagi mencukupi, backend dapat dipindahkan ke hosting container/VPS tanpa mengubah *domain model* dan kontrak API secara besar-besaran.
+Gunakan API runtime Workers untuk request, environment binding, dan scheduled event.
 
----
+Pisahkan domain logic Rust dari adapter runtime.
 
-## 3. Arsitektur Tingkat Tinggi
+Hindari dependency native yang tidak kompatibel dengan target Wasm.
 
-```mermaid
+Jangan membuat proses worker permanen atau mengandalkan daemon yang terus hidup.
+
+Evaluasi kompatibilitas dependency sebelum memilih framework HTTP.
+
+Jika kebutuhan runtime atau batas free tier tidak lagi mencukupi, backend dapat dipindahkan ke hosting container/VPS tanpa mengubah domain model dan kontrak API secara besar-besaran.
+
+3. Arsitektur Tingkat Tinggi
+
 flowchart TD
     USER["User"]
     ADMIN["Admin (Maintainer)"]
     LANDING["Landing Page & Docs<br/>Cloudflare Pages / Vercel"]
     GH["GitHub Releases<br/>(.exe / .msi / .apk)"]
-    CLIENT["MaGear Client (Tauri 2)<br/>Windows & Android"]
+    CLIENT["MaGear Client (Tauri 2)<br/>Windows (Archive) & Android (No Archive)"]
     LOCAL["Self-Hosted / Local Source<br/>(Open-Source User)"]
     API["Cloudflare Workers<br/>Rust API"]
     CRON["Cloudflare Cron Trigger"]
@@ -110,45 +195,62 @@ flowchart TD
     CRON --> API
     API --> SOCIAL
     SOCIAL --> API
-```
 
-### Tanggung Jawab Komponen
 
-**Landing Page & Docs (`apps/web`)**
-- Menyajikan halaman pengenalan produk, fitur utama, dan tautan repositori GitHub.
-- Menyediakan panduan/tutorial instalasi untuk Windows, Android, dan *self-hosting*.
-- Mengambil tautan unduhan installer terbaru secara dinamis dari GitHub Releases API.
-- Tidak berfungsi sebagai *Web Dashboard* dan tidak menangani data/media pengguna.
+Tanggung Jawab Komponen
 
-**MaGear Client — Windows & Android (Tauri 2)**
-- Menyediakan UI penuh yang seragam antara Windows dan Android.
-- Menangani login dan *OAuth callback* via *Deep Linking* (`magear://callback`).
-- Memilih file dari perangkat dan mengunggah media ke R2 melalui *signed upload URL*.
-- Mengunduh media untuk arsip lokal, memverifikasi *checksum*, dan mengirim konfirmasi arsip ke backend.
-- Mengecek pembaruan versi & pengumuman fitur baru secara berkala.
+Landing Page & Docs (apps/web)
 
-**Cloudflare Workers**
-- Menyediakan endpoint API utama, *callback* OAuth, dan *publishing engine*.
-- Menjalankan *scheduled task* melalui Cron Trigger.
-- Menyediakan endpoint publik `GET /v1/release-info` untuk *update checker*, *changelog*, dan *anonymous telemetry*.
-- Menyediakan endpoint khusus `admin` untuk metrik pemantauan.
-- Tidak melakukan *video transcoding* atau *editing*.
+Menyajikan halaman pengenalan produk, fitur utama, dan tautan repositori GitHub.
 
-**Supabase**
-- Menjadi sumber kebenaran data aplikasi, autentikasi, jadwal, status publikasi, dan metadata media.
-- Menyimpan data *anonymous telemetry*, daftar pengumuman rilis, dan peran `admin`.
+Menyediakan panduan/tutorial instalasi untuk Windows, Android, dan self-hosting.
 
-**Cloudflare R2**
-- Menyimpan file media asli sementara selama masa retensi.
-- Menyediakan akses upload/download melalui URL yang ditandatangani (*signed URL*).
+Mengambil tautan unduhan installer terbaru secara dinamis dari GitHub Releases API.
 
----
+Tidak berfungsi sebagai Web Dashboard dan tidak menangani data/media pengguna.
 
-## 4. Repository Structure
+MaGear Client — Windows & Android (Tauri 2)
+
+Menyediakan UI manajemen konten yang seragam antara Windows dan Android.
+
+Menangani login dan OAuth callback via Deep Linking (magear://callback).
+
+Memilih file dari perangkat dan mengunggah media ke R2 melalui signed upload URL.
+
+Khusus Windows: Mengunduh media untuk arsip lokal, memverifikasi checksum, dan mengirim konfirmasi arsip ke backend sebelum R2 dibersihkan.
+
+Khusus Android: Tidak menjalankan background archive maupun menyimpan arsip lokal; hanya menampilkan status penyimpanan cloud dan tombol unduh manual jika sewaktu-waktu dibutuhkan sebelum masa retensi habis.
+
+Mengecek pembaruan versi & pengumuman fitur baru secara berkala.
+
+Cloudflare Workers
+
+Menyediakan endpoint API utama, callback OAuth, dan publishing engine.
+
+Menjalankan scheduled task melalui Cron Trigger (publikasi & cloud cleanup).
+
+Menyediakan endpoint publik GET /v1/release-info untuk update checker, changelog, dan anonymous telemetry.
+
+Menyediakan endpoint khusus admin untuk metrik pemantauan.
+
+Tidak melakukan video transcoding atau editing.
+
+Supabase
+
+Menjadi sumber kebenaran data aplikasi, autentikasi, jadwal, status publikasi, dan metadata media.
+
+Menyimpan data anonymous telemetry, daftar pengumuman rilis, dan peran admin.
+
+Cloudflare R2
+
+Menyimpan file media asli sementara selama masa retensi.
+
+Menyediakan akses upload/download melalui URL yang ditandatangani (signed URL).
+
+4. Repository Structure
 
 Struktur monorepo yang disarankan:
 
-```text
 magear/
 ├── apps/
 │   ├── client/                         # Aplikasi utama Windows & Android (Tauri 2)
@@ -163,7 +265,7 @@ magear/
 │   │   │   │   ├── calendar/
 │   │   │   │   ├── publishing/
 │   │   │   │   ├── media-library/
-│   │   │   │   ├── archive/
+│   │   │   │   ├── archive/            # Aktif khusus di Windows
 │   │   │   │   ├── admin/              # Admin Dashboard (khusus role admin)
 │   │   │   │   └── settings/           # Termasuk toggle telemetry & About/License
 │   │   │   ├── lib/
@@ -176,7 +278,7 @@ magear/
 │   │       ├── src/
 │   │       │   ├── commands/
 │   │       │   ├── filesystem/
-│   │       │   ├── archive/
+│   │       │   ├── archive/            # Dikompilasi/aktif untuk target Windows
 │   │       │   ├── deep_link/
 │   │       │   └── main.rs
 │   │       ├── capabilities/
@@ -224,6 +326,7 @@ magear/
 │
 ├── docs/
 │   ├── architecture.md
+│   ├── design.md
 │   ├── provider-capabilities.md
 │   ├── security.md
 │   ├── telemetry-and-privacy.md        # Penjelasan transparan soal telemetry
@@ -242,83 +345,114 @@ magear/
 ├── package.json
 ├── pnpm-lock.yaml
 └── README.md
-```
 
----
 
-## 5. Domain dan Modul Utama
+5. Domain dan Modul Utama
 
-### 5.1 Auth & Deep Linking (Windows & Android)
-- Login menggunakan Supabase Auth (Email/Password atau OAuth).
-- Aplikasi Windows dan Android mendaftarkan *Custom URL Scheme* (`magear://callback`) menggunakan plugin *deep link* Tauri 2 agar alur login OAuth dan koneksi akun media sosial dapat kembali dengan mulus ke aplikasi.
-- Menampilkan pemberitahuan atribusi dan lisensi singkat di footer layar login serta halaman *About*.
+5.1 Auth & Deep Linking (Windows & Android)
 
-### 5.2 Accounts
-- Menghubungkan akun sosial melalui OAuth.
-- Menampilkan status koneksi, memperbarui, atau mencabut koneksi.
-- Menangani token kedaluwarsa dan kebutuhan *re-authentication*.
+Login menggunakan Supabase Auth (Email/Password atau OAuth).
 
-### 5.3 Content Management
-- Membuat, membaca, memperbarui, dan menghapus draft (caption, hashtag, media, catatan).
-- Mengatur target platform dan jadwal publikasi.
-- Memvalidasi persyaratan dasar sebelum publikasi.
+Aplikasi Windows dan Android mendaftarkan Custom URL Scheme (magear://callback) menggunakan plugin deep link Tauri 2 agar alur login OAuth dan koneksi akun media sosial dapat kembali dengan mulus ke aplikasi.
 
-### 5.4 Media Library
-- Memilih file lokal dan meminta *signed upload URL* dari backend.
-- Mengunggah file asli langsung dari client ke R2 tanpa mengubah isi file.
-- Menyimpan metadata file di Supabase (`original_filename`, `mime_type`, `file_size`, `checksum`, dimensi/durasi opsional, `cloud_storage_key`, `storage_status`).
+Menampilkan pemberitahuan atribusi dan lisensi singkat di footer layar login serta halaman About.
 
-### 5.5 Publishing & Calendar
-- Membuat satu target publikasi per platform/akun tujuan dan memprosesnya secara independen.
-- Menampilkan jadwal konten dengan *timezone* eksplisit (disimpan UTC di database, ditampilkan sesuai *timezone* pengguna).
-- Menangani *retry* untuk kegagalan sementara dan menandai kegagalan permanen.
+5.2 Accounts
 
-### 5.6 Archive & Cloud Cleanup
-- Menentukan media yang memenuhi masa retensi (default 30 hari setelah seluruh target berhasil dipublikasikan).
-- Mengunduh media dari R2 ke perangkat Windows/Android, memverifikasi ukuran & *checksum*, lalu menghapus objek R2 hanya setelah konfirmasi terverifikasi.
+Menghubungkan akun sosial melalui OAuth.
 
----
+Menampilkan status koneksi, memperbarui, atau mencabut koneksi.
 
-## 6. Open-Source, Lisensi, Telemetry Anonim, & Update Checker
+Menangani token kedaluwarsa dan kebutuhan re-authentication.
 
-### 6.1 Lisensi & Perlindungan Karya
-- MaGear dirilis di bawah lisensi **GNU AGPL-3.0** (`LICENSE` di root repo, disinkronkan di `package.json` dan `Cargo.toml`).
-- Siapa pun bebas mempelajari, memakai, dan memodifikasi kode sumber, namun wajib mencantumkan atribusi asli dan membuka kode sumber modifikasinya di bawah lisensi yang sama jika didistribusikan atau dijalankan sebagai layanan jaringan.
-- **Pesan Atribusi di UI:** Halaman *About/Settings* dan footer login mencantumkan keterangan bahwa MaGear adalah proyek gratis dan terbuka dari repositori resmi, sebagai pengingat agar pengguna tidak tertipu oleh pihak yang menjual ulang aplikasi ini.
+5.3 Content Management
 
-### 6.2 Update Checker & Pengumuman Fitur Baru
-Untuk memberi tahu pengguna (baik pengguna installer resmi maupun pengguna yang menjalankan *source code* secara lokal/*self-hosted*) jika ada versi atau fitur baru:
-- Aplikasi memanggil endpoint `GET /v1/release-info` ke **Upstream Info URL** milik *maintainer* saat aplikasi dibuka (dengan *caching* lokal agar tidak membebani kuota Worker).
-- Response berisi versi terbaru, daftar fitur baru (*changelog*), pengumuman penting, dan tautan GitHub Releases.
-- Di Windows, `tauri-plugin-updater` memanfaatkan informasi ini untuk menawarkan pembaruan otomatis.
-- Konfigurasi **Upstream Info URL** (`MAGEAR_UPSTREAM_INFO_URL`) dipisahkan dari konfigurasi database/storage inti agar pengguna *self-hosted* tetap bisa menerima info fitur baru meski memakai Supabase/R2 sendiri.
+Membuat, membaca, memperbarui, dan menghapus draft (caption, hashtag, media, catatan).
 
-### 6.3 Transparent Anonymous Telemetry (No Spyware)
-MaGear **tidak** mengumpulkan data pribadi, IP permanen, email, konten, atau daftar akun sosial dari pengguna lokal/*self-hosted*.
+Mengatur target platform dan jadwal publikasi.
 
-- **Data yang dikirim (jika aktif):**
-  - `instance_id`: UUID acak yang dibuat sekali secara lokal per instalasi.
-  - `app_version`: Versi MaGear yang dijalankan.
-  - `os`: `windows` atau `android`.
-  - `run_mode`: `official_binary` (installer rilis resmi) atau `local_source` (dijalankan dari *source code* / *self-hosted*).
-- **Kontrol Pengguna (Opt-Out):**
-  - Didokumentasikan secara terbuka di `README.md` dan `docs/telemetry-and-privacy.md`.
-  - Dapat dimatikan kapan saja melalui *environment variable* `MAGEAR_TELEMETRY=false` atau *toggle* di menu **Settings**.
-  - Jika dimatikan, aplikasi tetap dapat mengambil info pembaruan fitur tanpa mengirim metadata `instance_id`.
+Memvalidasi persyaratan dasar sebelum publikasi.
 
-### 6.4 Admin Dashboard
-Khusus untuk akun dengan `role = 'admin'` di tabel `profiles`:
-- Menampilkan ringkasan pengguna terdaftar (versi cloud resmi) dan rasio perangkat Windows vs Android.
-- Menampilkan agregasi *instance* aktif dari *anonymous telemetry* (berapa banyak instalasi resmi vs *local/self-hosted*, serta distribusi versi yang dipakai).
-- Antarmuka sederhana untuk mempublikasikan pengumuman fitur baru (*changelog*) yang akan dibaca oleh endpoint `/v1/release-info`.
+5.4 Media Library
 
----
+Memilih file lokal dan meminta signed upload URL dari backend.
 
-## 7. Alur Upload Media & Publishing
+Mengunggah file asli langsung dari client ke R2 tanpa mengubah isi file.
 
-### Alur Upload Media
+Menyimpan metadata file di Supabase (original_filename, mime_type, file_size, checksum, dimensi/durasi opsional, cloud_storage_key, storage_status).
 
-```mermaid
+5.5 Publishing & Calendar
+
+Membuat satu target publikasi per platform/akun tujuan dan memprosesnya secara independen.
+
+Menampilkan jadwal konten dengan timezone eksplisit (disimpan UTC di database, ditampilkan sesuai timezone pengguna).
+
+Menangani retry untuk kegagalan sementara dan menandai kegagalan permanen.
+
+5.6 Archive & Cloud Cleanup
+
+Menentukan media yang memenuhi masa retensi (default 30 hari setelah seluruh target berhasil dipublikasikan).
+
+Menerapkan kebijakan pembersihan R2 sesuai perangkat pengguna (arsip lokal terverifikasi di Windows, atau auto-delete langsung untuk pengguna khusus Android).
+
+6. Open-Source, Lisensi, Telemetry Anonim, & Update Checker
+
+6.1 Lisensi & Perlindungan Karya
+
+MaGear dirilis di bawah lisensi GNU AGPL-3.0 (LICENSE di root repo, disinkronkan di package.json dan Cargo.toml).
+
+Siapa pun bebas mempelajari, memakai, dan memodifikasi kode sumber, namun wajib mencantumkan atribusi asli dan membuka kode sumber modifikasinya di bawah lisensi yang sama jika didistribusikan atau dijalankan sebagai layanan jaringan.
+
+Pesan Atribusi di UI: Halaman About/Settings dan footer login mencantumkan keterangan bahwa MaGear adalah proyek gratis dan terbuka dari repositori resmi, sebagai pengingat agar pengguna tidak tertipu oleh pihak yang menjual ulang aplikasi ini.
+
+6.2 Update Checker & Pengumuman Fitur Baru
+
+Untuk memberi tahu pengguna (baik pengguna installer resmi maupun pengguna yang menjalankan source code secara lokal/self-hosted) jika ada versi atau fitur baru:
+
+Aplikasi memanggil endpoint GET /v1/release-info ke Upstream Info URL milik maintainer saat aplikasi dibuka (dengan caching lokal agar tidak membebani kuota Worker).
+
+Response berisi versi terbaru, daftar fitur baru (changelog), pengumuman penting, dan tautan GitHub Releases.
+
+Di Windows, tauri-plugin-updater memanfaatkan informasi ini untuk menawarkan pembaruan otomatis.
+
+Konfigurasi Upstream Info URL (MAGEAR_UPSTREAM_INFO_URL) dipisahkan dari konfigurasi database/storage inti agar pengguna self-hosted tetap bisa menerima info fitur baru meski memakai Supabase/R2 sendiri.
+
+6.3 Transparent Anonymous Telemetry (No Spyware)
+
+MaGear tidak mengumpulkan data pribadi, IP permanen, email, konten, atau daftar akun sosial dari pengguna lokal/self-hosted.
+
+Data yang dikirim (jika aktif):
+
+instance_id: UUID acak yang dibuat sekali secara lokal per instalasi.
+
+app_version: Versi MaGear yang dijalankan.
+
+os: windows atau android.
+
+run_mode: official_binary (installer rilis resmi) atau local_source (dijalankan dari source code / self-hosted).
+
+Kontrol Pengguna (Opt-Out):
+
+Didokumentasikan secara terbuka di README.md dan docs/telemetry-and-privacy.md.
+
+Dapat dimatikan kapan saja melalui environment variable MAGEAR_TELEMETRY=false atau toggle di menu Settings.
+
+Jika dimatikan, aplikasi tetap dapat mengambil info pembaruan fitur tanpa mengirim metadata instance_id.
+
+6.4 Admin Dashboard
+
+Khusus untuk akun dengan role = 'admin' di tabel profiles:
+
+Menampilkan ringkasan pengguna terdaftar (versi cloud resmi) dan rasio perangkat Windows vs Android.
+
+Menampilkan agregasi instance aktif dari anonymous telemetry (berapa banyak instalasi resmi vs local/self-hosted, serta distribusi versi yang dipakai).
+
+Antarmuka sederhana untuk mempublikasikan pengumuman fitur baru (changelog) yang akan dibaca oleh endpoint /v1/release-info.
+
+7. Alur Upload Media & Publishing
+
+Alur Upload Media
+
 sequenceDiagram
     participant U as User
     participant C as MaGear Client (Tauri)
@@ -335,11 +469,10 @@ sequenceDiagram
     C->>API: Konfirmasi upload + checksum
     API->>DB: Simpan status uploaded dan metadata
     API-->>C: Upload selesai
-```
 
-### Alur Publishing
 
-```mermaid
+Alur Publishing
+
 flowchart TD
     A["User membuat konten"] --> B["Upload media ke R2"]
     B --> C["Simpan konten dan target platform"]
@@ -354,104 +487,174 @@ flowchart TD
     J -->|Transient error| L["Retry dengan exponential backoff"]
     J -->|Permanent error| M["Status Failed / Action Required"]
     K --> N["Update target Published"]
-```
 
-### Status yang Disarankan
-- **Content:** `draft`, `scheduled`, `publishing`, `published`, `partially_published`, `failed`, `cancelled`.
-- **Per target publikasi:** `pending`, `processing`, `published`, `retry_wait`, `failed`, `action_required`, `cancelled`.
+
+Status yang Disarankan
+
+Content: draft, scheduled, publishing, published, partially_published, failed, cancelled.
+
+Per target publikasi: pending, processing, published, retry_wait, failed, action_required, cancelled.
 
 Status agregat konten dihitung dari status seluruh target agar informasi per platform tidak hilang.
 
----
+8. Provider Integration
 
-## 8. Provider Integration
+Adapter terpisah per platform di workers/api/src/providers/:
 
-Adapter terpisah per platform di `workers/api/src/providers/`:
-- **Instagram:** Menggunakan Instagram Graph API. Memeriksa jenis akun yang didukung, izin, dan menyediakan akses URL media sementara jika dibutuhkan platform.
-- **TikTok:** Menggunakan TikTok Content Posting API. Memisahkan *Direct Post* dan *Upload for Inbox* sesuai status audit/approval aplikasi.
-- **YouTube:** Menggunakan YouTube Data API dengan dukungan *resumable upload* dan pemeriksaan kuota serta status channel.
+Instagram: Menggunakan Instagram Graph API. Memeriksa jenis akun yang didukung, izin, dan menyediakan akses URL media sementara jika dibutuhkan platform.
 
-**Aturan Media Lintas Provider:**
-- Tidak ada *encoding/transcoding*.
-- Jangan memuat file besar ke memori Worker; gunakan *streaming* atau transfer bertahap bila didukung.
-- Validasi format, ukuran, durasi, dan rasio sebelum publikasi; jika tidak memenuhi syarat, tampilkan pesan yang jelas ke pengguna.
+TikTok: Menggunakan TikTok Content Posting API. Memisahkan Direct Post dan Upload for Inbox sesuai status audit/approval aplikasi.
 
----
+YouTube: Menggunakan YouTube Data API dengan dukungan resumable upload dan pemeriksaan kuota serta status channel.
 
-## 9. Automatic Media Archiving & Cloud Cleanup
+Aturan Media Lintas Provider:
 
-Mengurangi penggunaan *storage* R2 dengan memindahkan media lama yang sudah selesai dipublikasikan ke perangkat pengguna. Yang dihapus hanya **salinan media di R2**, sedangkan postingan di sosmed serta metadata/riwayat di Supabase tetap utuh.
+Tidak ada encoding/transcoding.
 
-### Syarat Penghapusan R2
-Penghapusan hanya boleh dieksekusi jika:
-1. Seluruh target publikasi wajib sudah berstatus `published`.
-2. Masa retensi (default 30 hari, dapat diatur 7/14/30/60/90 hari) sudah berakhir.
-3. Auto archive aktif dan media tidak dikecualikan.
-4. Client Tauri telah mengunduh file, ukuran file cocok, dan **checksum lokal cocok** dengan sumber.
-5. Backend memvalidasi konfirmasi dari pemilik media yang sah.
+Jangan memuat file besar ke memori Worker; gunakan streaming atau transfer bertahap bila didukung.
 
-### Perbedaan Platform (Windows vs Android)
-- **Windows:** Menggunakan dialog folder native, memeriksa ruang disk, dan dapat berjalan lebih leluasa saat aplikasi terbuka.
-- **Android:** Menggunakan *Storage Access Framework* (SAF) saat memilih folder arsip dan memperhatikan batasan eksekusi latar belakang (*background execution*) dari OS Android. Jika perangkat *offline* atau aplikasi ditutup, *job* arsip tetap menunggu dan file di R2 **tidak** dihapus.
+Validasi format, ukuran, durasi, dan rasio sebelum publikasi; jika tidak memenuhi syarat, tampilkan pesan yang jelas ke pengguna.
 
----
+9. Automatic Media Archiving & Cloud Cleanup
 
-## 10. Data Model
+Mengurangi penggunaan storage R2 agar tetap berada di kuota free tier dengan membersihkan media lama yang sudah selesai dipublikasikan. Yang dihapus hanya salinan media sementara di R2, sedangkan postingan yang sudah tayang di sosmed serta metadata/riwayat di Supabase tetap utuh.
+
+Kebijakan Retensi & Mode Cleanup
+
+Default masa retensi adalah 30 hari setelah seluruh target publikasi wajib berstatus published (dapat diatur 7/14/30/60/90 hari).
+
+Sistem membedakan alur pembersihan R2 berdasarkan perangkat yang dimiliki pengguna:
+
+Mode 1 — Windows Auto-Archive (Pengguna memiliki perangkat Windows aktif / archive_capable = true):
+
+Media yang jatuh tempo retensi akan masuk antrean media_archive_jobs.
+
+Aplikasi Windows mengunduh file asli ke folder lokal pilihan pengguna, memverifikasi ukuran dan checksum, lalu mengirim konfirmasi ke backend.
+
+Salinan di R2 hanya dihapus setelah verifikasi lokal Windows berhasil.
+
+Jika pengguna memakai Windows dan Android secara bersamaan, Android tidak akan memicu penghapusan R2 mendahului arsip Windows.
+
+Mode 2 — Auto-Delete Tanpa Arsip Lokal (Pengguna khusus Android / fitur arsip dimatikan):
+
+Aplikasi Android tidak melakukan auto-archive untuk menjaga kesehatan baterai, menghindari pembatasan background execution OS, dan menghemat penyimpanan HP (lagipula file asli umumnya sudah ada di galeri HP saat diunggah).
+
+Setelah masa retensi berakhir dan seluruh target publikasi sudah published, Cron Trigger langsung menghapus salinan sementara di R2 secara aman dan idempoten.
+
+UI Android menampilkan pemberitahuan transparan bahwa auto-archive hanya tersedia di Windows dan file di R2 akan otomatis dibersihkan setelah masa retensi berakhir.
+
+10. Data Model
 
 Tabel inti di Supabase PostgreSQL:
 
-- **`profiles`**: `id`, `display_name`, `role` (`user` | `admin`), `timezone`, `created_at`, `updated_at`.
-- **`social_accounts`**: `id`, `user_id`, `platform`, `provider_account_id`, `account_name`, `account_type`, `connection_status`, `created_at`, `updated_at`.
-- **`oauth_credentials`**: `id`, `social_account_id`, `access_token_ciphertext`, `refresh_token_ciphertext`, `expires_at`, `scopes`, `updated_at`. *(Terenkripsi; kunci tidak disimpan di database atau client).*
-- **`media_assets`**: `id`, `user_id`, `original_filename`, `mime_type`, `file_size`, `checksum`, `width`, `height`, `duration_seconds`, `cloud_storage_key`, `storage_status`, `retention_until`, `local_archive_status`, `archived_at`, `cloud_deleted_at`, `auto_archive_excluded`, `created_at`.
-- **`posts`**: `id`, `user_id`, `caption`, `content_status`, `scheduled_at`, `timezone`, `published_at`, `created_at`, `updated_at`.
-- **`post_media`**: `post_id`, `media_asset_id`, `position`.
-- **`post_targets`**: `id`, `post_id`, `social_account_id`, `platform`, `target_status`, `provider_post_id`, `provider_post_url`, `last_error_code`, `last_error_message`, `published_at`, `created_at`, `updated_at`.
-- **`publishing_jobs`**: `id`, `post_target_id`, `run_at`, `status`, `attempt_count`, `next_attempt_at`, `locked_at`, `locked_by`, `idempotency_key`, `last_error`, `created_at`, `updated_at`.
-- **`publishing_attempts`**: `id`, `publishing_job_id`, `attempt_number`, `started_at`, `finished_at`, `result`, `provider_request_id`, `error_code`, `error_message`.
-- **`media_archive_jobs`**: `id`, `media_asset_id`, `user_id`, `target_device_id`, `status`, `attempt_count`, `lease_expires_at`, `verified_checksum`, `verified_file_size`, `requested_at`, `verified_at`, `cloud_deleted_at`, `last_error`.
-- **`user_devices`**: `id`, `user_id`, `device_name`, `platform` (`windows` | `android`), `app_version`, `last_seen_at`, `archive_capable`, `created_at`.
-- **`instance_telemetry`** *(anonim)*: `instance_id` (UUID acak), `app_version`, `os` (`windows` | `android`), `run_mode` (`official_binary` | `local_source`), `first_seen_at`, `last_seen_at`.
-- **`release_announcements`**: `id`, `version`, `title`, `changelog_md`, `download_url`, `is_active`, `published_at`.
-- **`audit_logs`**: `id`, `user_id`, `action`, `entity_type`, `entity_id`, `metadata`, `created_at`.
+profiles: id, display_name, role (user | admin), timezone, retention_days, cloud_cleanup_mode (archive_then_delete | auto_delete_only), created_at, updated_at.
 
-Terapkan *foreign key*, *index*, *unique constraint*, dan **Row Level Security (RLS)** pada seluruh tabel yang diakses client.
+social_accounts: id, user_id, platform, provider_account_id, account_name, account_type, connection_status, created_at, updated_at.
 
----
+oauth_credentials: id, social_account_id, access_token_ciphertext, refresh_token_ciphertext, expires_at, scopes, updated_at. (Terenkripsi; kunci tidak disimpan di database atau client).
 
-## 11. Job Processing, Concurrency, & Security
+media_assets: id, user_id, original_filename, mime_type, file_size, checksum, width, height, duration_seconds, cloud_storage_key, storage_status, retention_until, local_archive_status, archived_at, cloud_deleted_at, auto_archive_excluded, created_at.
 
-### Job Processing
-- MVP menggunakan Supabase PostgreSQL sebagai *job store* tanpa Redis.
-- Cron Trigger memanggil endpoint internal scheduler $\rightarrow$ *job* di-claim secara atomik menggunakan transaksi/RPC PostgreSQL (`FOR UPDATE SKIP LOCKED`) dengan *lease/lock* berbatas waktu.
-- Batasi jumlah *job* per invocation agar tetap aman di bawah batas CPU Cloudflare Workers Free.
+posts: id, user_id, caption, content_status, scheduled_at, timezone, published_at, created_at, updated_at.
 
-### Security Architecture
-- Supabase Auth untuk identitas pengguna; RLS aktif di semua tabel pengguna.
-- `SUPABASE_SERVICE_ROLE_KEY`, *provider client secrets*, dan `TOKEN_ENCRYPTION_KEY` hanya disimpan di Cloudflare Worker secrets, tidak pernah di client atau repositori.
-- Validasi kepemilikan (*ownership*) di setiap endpoint.
-- Endpoint `/admin/*` wajib memverifikasi `role = 'admin'` di sisi backend.
-- Endpoint internal scheduler menggunakan autentikasi rahasia khusus.
-- Tauri *capabilities* menggunakan prinsip *least privilege* (akses filesystem dibatasi hanya untuk pemilihan file dan folder arsip).
-- Jangan pernah mencatat token, *signed URL*, atau *secret* ke dalam log.
+post_media: post_id, media_asset_id, position.
 
----
+post_targets: id, post_id, social_account_id, platform, target_status, provider_post_id, provider_post_url, last_error_code, last_error_message, published_at, created_at, updated_at.
 
-## 12. Deployment — Target Free Tier
+publishing_jobs: id, post_target_id, run_at, status, attempt_count, next_attempt_at, locked_at, locked_by, idempotency_key, last_error, created_at, updated_at.
 
-| Komponen | Layanan | Catatan |
-| :--- | :--- | :--- |
-| Landing Page & Docs | Cloudflare Pages / Vercel Hobby | Hosting statis untuk promosi & tutorial |
-| Rust Cloud API | Cloudflare Workers Free | Rust/Wasm melalui `workers-rs` |
-| Scheduler | Cloudflare Cron Triggers | Memicu *publishing* & *retention scan* |
-| Database & Auth | Supabase Free | PostgreSQL, Auth, & RLS |
-| Media Storage | Cloudflare R2 Free Tier | File asli sementara selama masa retensi |
-| CI/CD | GitHub Actions | Build installer Windows & Android |
-| Distribusi Installer | GitHub Releases | Hosting `.exe`/`.msi` & `.apk` + manifest *updater* |
+publishing_attempts: id, publishing_job_id, attempt_number, started_at, finished_at, result, provider_request_id, error_code, error_message.
 
-### Contoh `.env.example`
+media_archive_jobs: id, media_asset_id, user_id, target_device_id, status, attempt_count, lease_expires_at, verified_checksum, verified_file_size, requested_at, verified_at, cloud_deleted_at, last_error. (Hanya menargetkan perangkat Windows).
 
-```dotenv
+user_devices: id, user_id, device_name, platform (windows | android), app_version, last_seen_at, archive_capable (true khusus Windows, false untuk Android), created_at.
+
+instance_telemetry (anonim): instance_id (UUID acak), app_version, os (windows | android), run_mode (official_binary | local_source), first_seen_at, last_seen_at.
+
+release_announcements: id, version, title, changelog_md, download_url, is_active, published_at.
+
+audit_logs: id, user_id, action, entity_type, entity_id, metadata, created_at.
+
+Terapkan foreign key, index, unique constraint, dan Row Level Security (RLS) pada seluruh tabel yang diakses client.
+
+11. Job Processing, Concurrency, & Security
+
+Job Processing
+
+MVP menggunakan Supabase PostgreSQL sebagai job store tanpa Redis.
+
+Cron Trigger memanggil endpoint internal scheduler $\rightarrow$ job di-claim secara atomik menggunakan transaksi/RPC PostgreSQL (FOR UPDATE SKIP LOCKED) dengan lease/lock berbatas waktu.
+
+Batasi jumlah job per invocation agar tetap aman di bawah batas CPU Cloudflare Workers Free.
+
+Security Architecture
+
+Supabase Auth untuk identitas pengguna; RLS aktif di semua tabel pengguna.
+
+SUPABASE_SERVICE_ROLE_KEY, provider client secrets, dan TOKEN_ENCRYPTION_KEY hanya disimpan di Cloudflare Worker secrets, tidak pernah di client atau repositori.
+
+Validasi kepemilikan (ownership) di setiap endpoint.
+
+Endpoint /admin/* wajib memverifikasi role = 'admin' di sisi backend.
+
+Endpoint internal scheduler menggunakan autentikasi rahasia khusus.
+
+Tauri capabilities menggunakan prinsip least privilege (akses filesystem untuk arsip hanya diaktifkan pada build Windows).
+
+Jangan pernah mencatat token, signed URL, atau secret ke dalam log.
+
+12. Deployment — Target Free Tier
+
+Komponen
+
+Layanan
+
+Catatan
+
+Landing Page & Docs
+
+Cloudflare Pages / Vercel Hobby
+
+Hosting statis untuk promosi & tutorial
+
+Rust Cloud API
+
+Cloudflare Workers Free
+
+Rust/Wasm melalui workers-rs
+
+Scheduler
+
+Cloudflare Cron Triggers
+
+Memicu publishing & retention scan
+
+Database & Auth
+
+Supabase Free
+
+PostgreSQL, Auth, & RLS
+
+Media Storage
+
+Cloudflare R2 Free Tier
+
+File asli sementara selama masa retensi
+
+CI/CD
+
+GitHub Actions
+
+Build installer Windows & Android
+
+Distribusi Installer
+
+GitHub Releases
+
+Hosting .exe/.msi & .apk + manifest updater
+
+Contoh .env.example
+
 # Frontend / Client (Publik)
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
@@ -480,51 +683,72 @@ TOKEN_ENCRYPTION_KEY=
 SCHEDULER_INTERNAL_SECRET=
 APP_BASE_URL=
 OAUTH_CALLBACK_BASE_URL=
-```
 
-*Catatan Free-Tier:* Target Rp0 berlaku selama pemakaian berada dalam kuota masing-masing layanan. Perhatikan batas *pause* project tidak aktif di Supabase Free, batas CPU di Workers Free, dan kuota penyimpanan R2.
 
----
+Catatan Free-Tier: Target Rp0 berlaku selama pemakaian berada dalam kuota masing-masing layanan. Perhatikan batas pause project tidak aktif di Supabase Free, batas CPU di Workers Free, dan kuota penyimpanan R2.
 
-## 13. Scope dan Non-Goals
+13. Scope dan Non-Goals
 
-### Termasuk dalam Scope
-- Landing Page promosi, tutorial download/instalasi, dan link GitHub.
-- Aplikasi Windows & Android (Tauri 2) dengan *feature parity* dan login lintas perangkat.
-- Multi-account management & OAuth.
-- Content CRUD, Media Library, Calendar, & Cloud Scheduling.
-- Multi-platform publishing dengan *atomic claim*, *retry*, dan *idempotency*.
-- Automatic media archiving (dengan verifikasi *checksum*) & R2 cleanup.
-- Update & Changelog Checker, *auto-updater* Windows, serta *transparent anonymous telemetry* (opt-out).
-- Admin Dashboard untuk metrik agregat dan pengelolaan pengumuman rilis.
+Termasuk dalam Scope
 
-### Tidak Termasuk dalam Scope
-- Web Dashboard (seluruh aktivitas manajemen konten dilakukan di aplikasi Windows & Android).
-- Video editor, image editor, *encoding/transcoding*, *rendering*, atau kompresi otomatis.
-- Pelacakan identitas pribadi pengguna *self-hosted* secara tersembunyi (*spyware*).
-- Pengunduhan ulang postingan dari platform sosial.
+Landing Page promosi, tutorial download/instalasi, dan link GitHub.
 
----
+Aplikasi Windows & Android (Tauri 2) dengan feature parity manajemen konten dan login lintas perangkat.
 
-## 14. Roadmap Implementasi
+Multi-account management & OAuth.
 
-- **Phase 1 — Foundation & Open-Source Setup:** Setup monorepo, tambah `LICENSE` (GNU AGPL-3.0), setup Tauri 2 (Windows & Android), Supabase Auth + PostgreSQL, Cloudflare Worker Rust, dan R2.
-- **Phase 2 — Content, Media, & Deep Link:** CRUD konten, *direct upload* R2, kalender, dan *deep linking* login (`magear://callback`).
-- **Phase 3 — Account Integration:** OAuth flow Instagram/TikTok/YouTube, penyimpanan token terenkripsi, dan validasi kapabilitas provider.
-- **Phase 4 — Publishing Engine:** *Publishing jobs*, *atomic claim*, adapter provider, *retry*, dan riwayat publikasi.
-- **Phase 5 — Automatic Archive:** Kebijakan retensi, *archive jobs*, *download* lokal Windows/Android, verifikasi *checksum*, dan R2 cleanup.
-- **Phase 6 — Landing Page, Telemetry, & Release:** Bangun `apps/web` (Landing Page + Tutorial + GitHub Releases), implementasi `/v1/release-info`, *anonymous telemetry* (opt-out), Admin Dashboard, *auto-updater* Windows, serta build CI/CD GitHub Actions.
+Content CRUD, Media Library, Calendar, & Cloud Scheduling.
 
----
+Multi-platform publishing dengan atomic claim, retry, dan idempotency.
 
-## 15. Definition of Done
+Automatic local media archiving (khusus Windows dengan verifikasi checksum) & R2 auto-cleanup (untuk Windows maupun Android).
 
-Arsitektur MVP **MaGear** dianggap siap rilis ketika:
-- Landing page aktif, menampilkan tutorial yang jelas, link GitHub, dan tautan unduhan otomatis dari GitHub Releases.
-- Pengguna dapat login dan menyinkronkan data dengan mulus di Windows dan Android.
-- Pengguna dapat menghubungkan akun sosial via OAuth, mengunggah file asli ke R2, dan menjadwalkan konten.
-- *Scheduler* tetap berjalan di *cloud* saat aplikasi ditutup, dengan status independen per platform dan *retry* idempoten.
-- Media lama berhasil diarsipkan ke perangkat Windows/Android dengan verifikasi *checksum* sebelum salinan R2 dihapus.
-- Pengguna (resmi maupun *local/self-hosted*) menerima notifikasi fitur baru dari `/v1/release-info`, dan dapat mematikan *anonymous telemetry* dengan mudah.
-- Admin dapat memantau metrik ringkas melalui Admin Dashboard.
-- Lisensi GNU AGPL-3.0 dan catatan atribusi terpasang jelas di repositori maupun UI aplikasi.
+Update & Changelog Checker, auto-updater Windows, serta transparent anonymous telemetry (opt-out).
+
+Admin Dashboard untuk metrik agregat dan pengelolaan pengumuman rilis.
+
+Tidak Termasuk dalam Scope
+
+Web Dashboard (seluruh aktivitas manajemen konten dilakukan di aplikasi Windows & Android).
+
+Automatic local archiving di Android.
+
+Video editor, image editor, encoding/transcoding, rendering, atau kompresi otomatis.
+
+Pelacakan identitas pribadi pengguna self-hosted secara tersembunyi (spyware).
+
+Pengunduhan ulang postingan dari platform sosial.
+
+14. Roadmap Implementasi
+
+Phase 1 — Foundation & Open-Source Setup: Setup monorepo, tambah LICENSE (GNU AGPL-3.0), setup Tauri 2 (Windows & Android), Supabase Auth + PostgreSQL, Cloudflare Worker Rust, dan R2.
+
+Phase 2 — Content, Media, & Deep Link: CRUD konten, direct upload R2, kalender, dan deep linking login (magear://callback).
+
+Phase 3 — Account Integration: OAuth flow Instagram/TikTok/YouTube, penyimpanan token terenkripsi, dan validasi kapabilitas provider.
+
+Phase 4 — Publishing Engine: Publishing jobs, atomic claim, adapter provider, retry, dan riwayat publikasi.
+
+Phase 5 — Archive (Windows) & Cloud Cleanup: Kebijakan retensi, archive jobs khusus Windows, verifikasi checksum, dan auto-delete R2 untuk mode khusus Android.
+
+Phase 6 — Landing Page, Telemetry, & Release: Bangun apps/web (Landing Page + Tutorial + GitHub Releases), implementasi /v1/release-info, anonymous telemetry (opt-out), Admin Dashboard, auto-updater Windows, serta build CI/CD GitHub Actions.
+
+15. Definition of Done
+
+Arsitektur MVP MaGear dianggap siap rilis ketika:
+
+Landing page aktif, menampilkan tutorial yang jelas, link GitHub, dan tautan unduhan otomatis dari GitHub Releases.
+
+Pengguna dapat login dan menyinkronkan data dengan mulus di Windows dan Android.
+
+Pengguna dapat menghubungkan akun sosial via OAuth, mengunggah file asli ke R2, dan menjadwalkan konten.
+
+Scheduler tetap berjalan di cloud saat aplikasi ditutup, dengan status independen per platform dan retry idempoten.
+
+Media lama berhasil diarsipkan ke perangkat Windows dengan verifikasi checksum sebelum salinan R2 dihapus; sedangkan untuk pengguna khusus Android, salinan R2 dibersihkan otomatis setelah masa retensi berakhir.
+
+Pengguna (resmi maupun local/self-hosted) menerima notifikasi fitur baru dari /v1/release-info, dan dapat mematikan anonymous telemetry dengan mudah.
+
+Admin dapat memantau metrik ringkas melalui Admin Dashboard.
+
+Lisensi GNU AGPL-3.0 dan catatan atribusi terpasang jelas di repositori maupun UI aplikasi.
