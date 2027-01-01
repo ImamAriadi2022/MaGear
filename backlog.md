@@ -35,7 +35,7 @@
   5. Pastikan `LICENSE` dan `README.md` tetap di *root*.
 - **Acceptance Criteria:** Struktur folder rapi, tidak ada file duplikat di *root*.
 
-### [ ] MG-002 — Inisialisasi Monorepo (pnpm Workspace + Rust Workspace)
+### [x] MG-002 — Inisialisasi Monorepo (pnpm Workspace + Rust Workspace)
 - **Tujuan:** Menyiapkan fondasi monorepo TypeScript + Rust dengan lisensi `AGPL-3.0-only`.
 - **File yang dibuat:**
   - `package.json` (root, `private: true`, `license: "AGPL-3.0-only"`, scripts `dev`, `lint`, `typecheck`, `build`).
