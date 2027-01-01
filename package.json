@@ -1,0 +1,20 @@
+{
+  "name": "magear",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source cross-platform social media manager (Management, not editing).",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ImamAriadi2022/MaGear.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm -r --if-present --parallel dev",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "pnpm -r --if-present build"
+  }
+}

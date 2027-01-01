@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+# Uncomment each member as its Cargo.toml is created so `cargo metadata --no-deps` stays valid:
+# - MG-003: "crates/*"
+# - MG-007: "workers/api"
+# - MG-009: "apps/client/src-tauri"
+members = []
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+repository = "https://github.com/ImamAriadi2022/MaGear"
+
+# Shared crates under `crates/*` MUST stay target-agnostic and Wasm-safe:
+# no native OS APIs, OpenSSL, or tokio full runtime features.
