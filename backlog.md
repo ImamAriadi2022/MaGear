@@ -3,10 +3,10 @@
 > **Dokumen ini dirancang sebagai panduan eksekusi bertahap untuk AI Coding Agent.**
 >
 > **Referensi Wajib:**
-> - Arsitektur: `magear_architecture.md` (akan dipindahkan ke `docs/architecture.md` pada Fase 0)
-> - Sistem Desain: `magear_design_system_ui_ux.md` (akan dipindahkan ke `docs/design.md` pada Fase 0)
+> - Arsitektur: `docs/architecture.md`
+> - Sistem Desain: `docs/design.md`
 > - Lisensi: `LICENSE` (`GNU AGPL-3.0-only`)
-> - Aset Brand: `logo.jpeg`, `animasi_magear.gif`
+> - Aset Brand: `assets/brand/logo.jpeg`, `assets/brand/animasi_magear.gif`
 
 ---
 
@@ -25,7 +25,7 @@
 
 ## Phase 0: Workspace Hygiene & Monorepo Foundation
 
-### [ ] MG-001 — Rapikan Struktur Dokumen & Aset Awal
+### [x] MG-001 — Rapikan Struktur Dokumen & Aset Awal
 - **Tujuan:** Menata file yang sudah ada di *root* ke struktur monorepo standar.
 - **Langkah:**
   1. Buat folder `docs/` dan `assets/brand/`.
