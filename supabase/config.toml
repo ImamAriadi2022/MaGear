@@ -1,0 +1,26 @@
+# Supabase CLI configuration for MaGear
+# Reference: https://supabase.com/docs/guides/cli/config
+
+project_id = "magear"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "magear://callback"
+additional_redirect_urls = ["magear://callback"]
+enable_signup = true

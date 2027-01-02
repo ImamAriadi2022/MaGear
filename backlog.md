@@ -46,7 +46,7 @@
 - **Catatan Multi-Target:** Pastikan `crates/*` bebas dependency OS native/OpenSSL/tokio-full agar aman dikompilasi untuk `wasm32-unknown-unknown` (`workers/api`) maupun native Windows/Android (`apps/client/src-tauri`).
 - **Verifikasi:** `pnpm --version` dan `cargo metadata --no-deps` berjalan tanpa error.
 
-### [ ] MG-003 — Buat Shared Rust Crates (`crates/`)
+### [x] MG-003 — Buat Shared Rust Crates (`crates/`)
 - **Tujuan:** Memisahkan *domain model* dan kontrak tipe data dari runtime Cloudflare Workers dan Tauri.
 - **File yang dibuat:**
   - `crates/shared-types/` (DTO request/response, enum `Platform`, `ContentStatus`, `TargetStatus`, `PublishingJobStatus`, `MediaStorageStatus`, `LocalArchiveStatus`, `ArchiveJobStatus`, `CloudCleanupMode`, `DevicePlatform`, `UserRole`, `RunMode`, `TelemetryPayload`, `ReleaseInfo`).
@@ -58,7 +58,7 @@
 
 ## Phase 1: Database Schema, RLS, & Atomic Job RPC (Supabase)
 
-### [ ] MG-004 — Setup Supabase CLI & Initial Migration
+### [x] MG-004 — Setup Supabase CLI & Initial Migration
 - **Tujuan:** Membuat skema tabel inti di `supabase/migrations/0001_initial_schema.sql`.
 - **Tabel yang wajib dibuat:**
   - `profiles` (termasuk `role` (`user`/`admin`), `timezone`, `retention_days`, `cloud_cleanup_mode`)
